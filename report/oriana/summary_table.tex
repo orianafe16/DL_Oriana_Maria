@@ -1,0 +1,28 @@
+% Table shared by both summaries
+\begin{table}[H]
+\centering
+\caption{Final models on the test part (macro AUROC, mean $\pm$ SD over three seeds).}
+\label{tab:summary}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}X c}
+\toprule
+Model & What it is & Macro AUROC \\
+\midrule
+\multicolumn{3}{l}{\textit{All 12 leads}} \\
+Trivial baseline & Sees only the mean and spread of each lead & \comparisonTestAurocMeanTrivial{} \\
+Dense network & Every sample of every lead has its own weight & \comparisonTestAurocMeanTwelveDense{} $\pm$ \comparisonTestAurocSdTwelveDense{} \\
+1D CNN & One small filter is slid along the signal & \textbf{\comparisonTestAurocMeanTwelveCnn{}} $\pm$ \comparisonTestAurocSdTwelveCnn{} \\
+RNN & Reads the signal step by step & \comparisonTestAurocMeanTwelveRnn{} $\pm$ \comparisonTestAurocSdTwelveRnn{} \\
+RNN + attention & Also learns which steps to weigh more & \comparisonTestAurocMeanTwelveRnnattn{} $\pm$ \comparisonTestAurocSdTwelveRnnattn{} \\
+Transformer & Every part of the signal looks at every other part & \comparisonTestAurocMeanTwelveTransformer{} $\pm$ \comparisonTestAurocSdTwelveTransformer{} \\
+\midrule
+\multicolumn{3}{l}{\textit{Lead II only (the strategies of area 2)}} \\
+CNN from scratch & Reference on the same input & \comparisonTestAurocMeanOneleadCnn{} $\pm$ \comparisonTestAurocSdOneleadCnn{} \\
+ECG-GPT from scratch & Our generator, trained only on the labels & \comparisonTestAurocMeanScratchFOneZeroZero{} $\pm$ \comparisonTestAurocSdScratchFOneZeroZero{} \\
+ECG-GPT, frozen & Generator pre-trained without labels, only a new output layer trained & \comparisonTestAurocMeanProbeFOneZeroZero{} $\pm$ \comparisonTestAurocSdProbeFOneZeroZero{} \\
+ECG-GPT, fine-tuned & Same, but all weights adjusted afterwards & \comparisonTestAurocMeanFinetuneFOneZeroZero{} $\pm$ \comparisonTestAurocSdFinetuneFOneZeroZero{} \\
+CLIP, zero-shot & An image--text model that never saw ECGs labelled for this task & \comparisonTestAurocMeanZeroshot{} \\
+\bottomrule
+\end{tabularx}
+\end{table}

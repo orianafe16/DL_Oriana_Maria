@@ -1,0 +1,129 @@
+% =====================================================================
+% 3. Area 1: core architectures
+%    Dense and CNN: own blocks. RNN and Transformer: Maria's blocks,
+%    summarised and attributed.
+% =====================================================================
+\section{Area 1: core architectures}\label{sec:arch}
+
+Five families of networks were trained on the same 12-lead input with the protocol of
+Section~\ref{sec:framework}. For each family a few variants were compared on the validation fold, and this
+report presents the final model of each one. The dense network and the CNN are my blocks; the recurrent
+networks and the Transformer are Mar\'ia's blocks and are summarised from her work. Each block started
+from the class notebook of its module; the companion MLLB report lists what we took from each notebook
+and what we changed for the ECG. Test results of all the families are in Table~\ref{tab:min_final} (Section~\ref{sec:discussion}).
+
+% ---------------------------------------------------------------------
+\subsection{Dense network (own block)}\label{sec:dense}
+
+\paragraph{Architecture.} The record is flattened into a vector of 12\,000 numbers and passed through two
+hidden layers of 256 units (Linear $\to$ batch norm $\to$ ReLU $\to$ dropout) and a Linear layer with
+five logits (\denseParamsBase{} parameters, almost all of them in the first layer). Each unit of the first
+layer has one weight for every lead and every instant. Take the QRS complex, the sharp spike that marks
+each heartbeat: if it occurs 0.3\,s later in another record, it meets different weights, so the network
+has to learn the same shape separately at every position. Nothing in the architecture tells it that the
+input is a signal in time.
+
+\paragraph{Regularisation.} Two components help the network generalise. \emph{Dropout} switches off each
+hidden unit at random during training, so no unit can rely on specific others; the rate 0.5 follows
+Srivastava et al., for whom it ``seems to be close to optimal for a wide range of networks and tasks''
+\cite[p.~1930]{srivastava2014dropout}. \emph{Batch normalisation} takes the input of each unit before its
+activation function (its \emph{pre-activation}), standardises it with the mean and standard deviation of
+the current batch, and then rescales it with two learned parameters; it is placed ``immediately before the
+nonlinearity'' \cite[p.~5]{ioffe2015batch}. Both mattered on the validation fold: the macro AUROC was
+\denseValAurocMeanBase{} with both, \denseValAurocMeanNoDropout{} without dropout (the network memorised
+the training set: its validation loss rose while the training loss kept falling) and
+\denseValAurocMeanNoBn{} without batch norm.
+
+\paragraph{Result.} The final dense network reaches a test macro AUROC of \denseFinalTestMacroAurocMean{},
+only a little above the trivial model (\trivialTestMacroAuroc{}), a logistic regression that sees only the
+mean and standard deviation of each lead. In other words, the dense network learns little beyond such
+global statistics of the signal. Its final version omits the input z-score: removing it changed the
+validation AUROC by only \denseDiffMeanNoNorm{} on average, a difference within the variation between
+seeds, because the first batch-norm layer standardises the pre-activations anyway.
+
+% ---------------------------------------------------------------------
+\subsection{1D convolutional network (own block)}\label{sec:cnn}
+
+\paragraph{Architecture.} A 1D convolution slides a small filter along time. In the first layer a filter
+has $12\times7$ weights (all leads, seven consecutive samples), and the same weights are applied at every
+position. This \emph{weight sharing} makes the response to a QRS complex the same wherever it occurs, and
+it makes the number of weights independent of the length of the signal. The model stacks four residual
+blocks (Conv--BN--ReLU--Conv--BN, the shortcut added, ReLU, max pooling by 2) with 32, 64, 128 and 128
+channels, followed by \emph{global average pooling} over time and a Linear layer (\cnnParamsBase{}
+parameters, fewer than the dense network). Global average pooling turns each final feature map into one
+number, its mean over time, so the classifier sees how much of each learnt pattern the record contains,
+not where it is.
+
+\paragraph{Residual blocks.} The blocks follow the residual block of He et al.\ \cite[p.~4]{he2016deep}:
+instead of the output $F(x)$ of its layers, a block outputs $F(x)+x$. If the best a block can do is to
+pass its input unchanged, it only has to push $F$ to zero, and during training the gradient flows
+unchanged through the addition. He et al.\ introduced it for very deep networks; ours has only eight
+convolutional layers, and at this depth the shortcut made no real difference (validation macro AUROC
+\cnnValAurocMeanBase{} with it and \cnnValAurocMeanNoResidual{} without).
+
+\paragraph{Result.} The CNN changes the picture completely: it gains \cnnDiffDenseMean{} of test macro
+AUROC over the dense network on average, with far fewer parameters, and it is the best model of the project
+(\cnnFinalTestMacroAurocMean{}). Figure~\ref{fig:cnn_feature_maps} shows what it does. In the feature maps,
+the channels of the first block fire at every QRS complex: it is the same filter applied at every position.
+The last row is the \emph{class activation map} (CAM), an idea of Zhou et al.\
+\cite[pp.~2--3]{zhou2016learning}: since the classifier is one Linear layer on top of a mean over time,
+the logit of a class can be split into one contribution per instant, $\mathrm{CAM}_c(t)$, whose mean plus the
+bias gives the logit, $z_c = b_c + \frac{1}{T}\sum_t \mathrm{CAM}_c(t)$. The map therefore shows where in
+the record the evidence for or against a class lies, also when the model is wrong.
+
+\input{oriana/floats/fig_cnn_feature_maps}
+
+% ---------------------------------------------------------------------
+\subsection{Recurrent networks and RNN + attention (Mar\'ia's block, summary)}\label{sec:rnn}
+
+A recurrent network (RNN) reads the sequence step by step and updates a hidden state, a summary of what it
+has read so far, $h_t = f(h_{t-1}, x_t)$, with the same weights at every step; it therefore also shares
+weights over time. When the error is propagated back through many steps, the gradients tend to become
+very small or very large (they \emph{vanish} or \emph{explode}); the LSTM and the GRU limit this with gates,
+learned switches that decide what to keep, what to write and what to output. The GRU was ``motivated by
+the LSTM unit but is much simpler to compute and implement'' \cite[p.~1725]{cho2014learning}. With
+\emph{attention}, the classifier does not use only the last state: a score is computed for every state, a
+softmax over time turns the scores into weights $\alpha_t$ that sum to one, and the classifier sees the
+weighted sum $\sum_t \alpha_t h_t$. The scoring function is an ``alignment model'' in the sense of Bahdanau
+et al.\ \cite[p.~3]{bahdanau2015neural}.
+
+\paragraph{Results (Mar\'ia).} The final RNN is a convolutional front end followed by an LSTM, and the final
+RNN + attention is an LSTM over the 1000 raw samples with attention pooling. On test they reach
+\rnnFinalTestMacroAurocMean{} and \rnnAttnfinalTestMacroAurocMean{}: they cannot be told apart, and both
+stay below the CNN. On validation, attention pooling (\rnnValAurocMeanAttn{}) did exactly as well as a
+plain mean of the states over time (\rnnValAurocMeanMean{}), and both beat using only the last state
+(\rnnValAurocMeanBase{}). In Figure~\ref{fig:rnn_attention} the weights seem to rise and fall with the
+heartbeat, but this is a visual impression: they are spread over the whole record. In this task, attention
+therefore behaves like a learned average of the states.
+
+\input{common/floats/fig_rnn_attention}
+
+% ---------------------------------------------------------------------
+\subsection{Self-attention and the Transformer (Mar\'ia's block, summary)}\label{sec:transformer}
+
+The Transformer cuts the input into \emph{tokens} and lets every token build its output from all the
+others. Each token is projected into three vectors: a \emph{query} (what it is looking for), a \emph{key}
+(what it offers) and a \emph{value} (what it passes on). The output of a token is a weighted sum of the
+values of all tokens, with weights $\mathrm{softmax}(QK^\top/\sqrt{d_k})$ that measure how well its query
+matches each key (``Scaled Dot-Product Attention'' \cite[p.~4]{vaswani2017attention}). Several of these
+\emph{heads} work in parallel, so the model can attend to different aspects at once
+\cite[p.~5]{vaswani2017attention}. A Transformer block adds a small feed-forward network, residual
+connections and layer normalisation; the course notes that placing the normalisation before each part
+(Pre-LN) ``simply makes the optimization much easier'' \cite{course_transformer_part2}.
+
+\paragraph{Results (Mar\'ia).} The record is cut into 100 patches of 100\,ms, each projected to a token, and
+the model has two Pre-LN blocks. Shuffling the order of the patches did not hurt: the validation AUROC went
+from \transformerOrderValAurocBase{} to \transformerOrderShuffledAurocBase{}. The model does not use the
+order of the patches, so the final Transformer has no positional encoding (the input that tells each
+token where it is): it classifies the \emph{set} of patches. On test it reaches
+\transformerFinalTestMacroAurocMean{}, below the CNN (\transformerDiffCnnMean{} on average) but far above
+the dense network.
+
+% ---------------------------------------------------------------------
+\paragraph{Reading of area 1.} The large step is from no weight sharing to any weight sharing over time:
+the dense network reaches \denseFinalTestMacroAurocMean{}, while the four families that share weights lie
+between \transformerFinalTestMacroAurocMean{} and \cnnFinalTestMacroAurocMean{}. The CNN, which encodes the
+idea most directly with local filters and global pooling, is the best family. An attention that acts as an
+average and a Transformer that ignores order both suggest that, for these five superclasses,
+\emph{which} patterns a record contains matters more than \emph{when} they occur. This is our
+interpretation, not a tested claim.

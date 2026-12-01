@@ -1,0 +1,93 @@
+% =====================================================================
+% 1. Methodology and experimental design
+% =====================================================================
+\section{Methodology and experimental design}\label{sec:method}
+
+\subsection{Project design}
+
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+  \item \textbf{One problem for the three areas.} Core architectures, learning strategies and generative
+        AI are all studied on the same task, the five superclasses of PTB-XL \cite{wagner2020ptbxl}, so
+        that every model is compared with the same data and the same metric and a difference comes from
+        the model, not from the problem.
+  \item \textbf{One model for two areas.} The autoregressive generator of lead II (area 3) is also the model
+        pre-trained without labels and transferred to the classification task (area 2).
+  \item \textbf{Small models.} Every model fits on a laptop GPU with 4\,GB, so that each experiment could be
+        repeated with three seeds.
+  \item \textbf{Planned and recorded.} The project was a list of tasks, each with an owner and a reviewer
+        (\texttt{docs/PLAN\_DL.md}), and the decisions of each block were written down before it was coded
+        (\texttt{docs/DECISIONS.md}).
+\end{itemize}
+
+\subsection{Starting from the class notebooks}
+
+Each block started from the notebook of the course that covers its module. Table~\ref{tab:notebooks}
+lists what we took from each one and what we changed for the ECG.
+
+\begin{table}[H]
+\centering
+\caption{Class notebooks used as starting point, and what changed.}
+\label{tab:notebooks}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+Block and notebook & Taken from the notebook & Changed for the ECG \\
+\midrule
+1D CNN (own) \newline \file{MLLB_Pytorch_HAR_CNN} & 1D convolution with the signals as input
+channels and time as the axis the filters slide along; dropout 0.5 before the classifier & Residual blocks,
+batch norm and global average pooling; 12 leads as channels; five sigmoid outputs \\
+RNN (Mar\'ia) \newline \file{MLLB_Pytorch_Embeddings_RNN_SentimentAnalysis} & \texttt{nn.LSTM}
+with stacked layers; mean of the states over time as a readout & No word embeddings: the input is the
+signal cut into frames, or a convolutional front end \\
+RNN + attention (Mar\'ia) \newline \file{MLLB_Pytorch_Embeddings_GRU_Attention_SentimentAnalysis} &
+One score per time step, softmax over time, weighted sum of the states & The notebook's $\tanh$ score kept
+as a variant; the final model uses an additive score over the 1000 raw samples \\
+Self-attention and Transformer (Mar\'ia) \newline Transformer notebooks of the course & Attention written
+by hand, multi-head attention, Pre-LN block, mean of the tokens as readout & Tokens are patches of 10
+samples instead of words; no positional encoding in the final model \\
+Generative AI (own) \newline RNN text-generation notebook and
+\file{Sampling_in_Text_Generation} \cite{course_nb_sampling} & Next-character prediction,
+generation with a sliding window, greedy, temperature and top-$k$ sampling & Characters replaced by
+quantised ECG samples; a causal Transformer besides the LSTM; evaluation in bits per sample and with
+statistics of the generated signals \\
+Transfer learning \newline \file{pytorch_transfer_learning_colab} \cite{course_nb_transfer} & Frozen
+backbone with a new Linear layer; fine-tuning with a lower learning rate & The backbone is our own
+ECG-GPT, pre-trained on ECGs, instead of a network pre-trained on images \\
+Zero-shot \newline \file{Interacting_with_CLIP} \cite{course_nb_clip} & CLIP zero-shot on CIFAR-100 &
+Reproduced on CIFAR-100, then applied to lead II drawn as an image \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Protocol shared by every block}
+
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+  \item \textbf{Same data, loss, metric and logging for every model}, so that differences come from the
+        model. Official folds: training 1--8, validation 9, test 10; records without a superclass left
+        out; per-lead z-score with training statistics.
+  \item \textbf{Equal, small budgets.} Adam, learning rate $10^{-3}$, batches of 64, at most 50 epochs,
+        early stopping with patience 5 on the validation metric; gradient clipping at norm 1 for recurrent,
+        attention and generative models. Exceptions are written in the decisions log with their reason
+        (e.g.\ batches of 32 records in the transfer experiments, for GPU memory).
+  \item \textbf{Three seeds} (42, 43, 44) for every model; the reports give mean and standard deviation.
+  \item \textbf{Selection on validation, test once.} A few variants of each model were compared on the
+        validation fold; the test fold is read only by a \texttt{--final} run, and the training code refuses
+        a second final run of the same model, tag and seed.
+\end{itemize}
+
+\subsection{Working practices that saved time}
+
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+  \item \textbf{Smoke mode.} \texttt{--fast} trains on 512 records for 2 epochs. It runs the whole pipeline
+        of a block in minutes, writes outputs whose names end in \texttt{\_fast} (ignored by git) and is
+        refused by the script that generates the numbers.
+  \item \textbf{Estimate before long runs.} The longer blocks have an \texttt{estimate} command that
+        measures time per batch and peak GPU memory before the runs are launched. It prevented memory
+        errors in training, but not in generation, which it did not cover (Section~\ref{sec:generative-code}).
+  \item \textbf{Determinism.} Python, NumPy and PyTorch are seeded before the model is built, the same
+        seed orders the batches, cuDNN runs in deterministic mode, and recurrent and attention models set
+        \texttt{CUBLAS\_WORKSPACE\_CONFIG} as the PyTorch documentation of \texttt{nn.LSTM} requires.
+  \item \textbf{Runs, then report.} Each block has \texttt{run} (training only, skipping what was already
+        run), \texttt{final} and \texttt{report} (summary log, tables, figures), so a figure can be
+        redrawn without retraining.
+\end{itemize}

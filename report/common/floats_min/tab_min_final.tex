@@ -1,0 +1,36 @@
+% Reduced scope (chat DL 12, 1/12/2026): one compact final table for the four reports.
+% Only macros generated from the run logs (make_numbers.py); nothing typed by hand.
+\begin{table}[htbp]
+\centering
+\caption[Final models on the test fold]{Final models on the test fold: trainable parameters, test macro
+AUROC and test macro F1 (mean $\pm$ SD over seeds 42--44; one run for the trivial model and for CLIP).
+The published row is the best single model of Table~I of \cite{strodthoff2021deep}, obtained in a
+different setting.}
+\label{tab:min_final}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{llrcc}
+\toprule
+Model & Input & Parameters & Test macro AUROC & Test macro F1 \\
+\midrule
+\multicolumn{5}{l}{\textit{Area 1: core architectures, all labels}} \\
+\quad Trivial (logistic regression on lead mean and SD) & 12 leads & \comparisonParamsTrivial{} & \comparisonTestAurocMeanTrivial{} & \comparisonTestFOneMeanTrivial{} \\
+\quad Dense network & 12 leads & \comparisonParamsTwelveDense{} & \comparisonTestAurocMeanTwelveDense{} $\pm$ \comparisonTestAurocSdTwelveDense{} & \comparisonTestFOneMeanTwelveDense{} $\pm$ \comparisonTestFOneSdTwelveDense{} \\
+\quad 1D CNN & 12 leads & \comparisonParamsTwelveCnn{} & \comparisonTestAurocMeanTwelveCnn{} $\pm$ \comparisonTestAurocSdTwelveCnn{} & \comparisonTestFOneMeanTwelveCnn{} $\pm$ \comparisonTestFOneSdTwelveCnn{} \\
+\quad RNN (convolutional front end + LSTM) & 12 leads & \comparisonParamsTwelveRnn{} & \comparisonTestAurocMeanTwelveRnn{} $\pm$ \comparisonTestAurocSdTwelveRnn{} & \comparisonTestFOneMeanTwelveRnn{} $\pm$ \comparisonTestFOneSdTwelveRnn{} \\
+\quad RNN + attention (LSTM, 1000 steps) & 12 leads & \comparisonParamsTwelveRnnattn{} & \comparisonTestAurocMeanTwelveRnnattn{} $\pm$ \comparisonTestAurocSdTwelveRnnattn{} & \comparisonTestFOneMeanTwelveRnnattn{} $\pm$ \comparisonTestFOneSdTwelveRnnattn{} \\
+\quad Transformer encoder & 12 leads & \comparisonParamsTwelveTransformer{} & \comparisonTestAurocMeanTwelveTransformer{} $\pm$ \comparisonTestAurocSdTwelveTransformer{} & \comparisonTestFOneMeanTwelveTransformer{} $\pm$ \comparisonTestFOneSdTwelveTransformer{} \\
+\addlinespace
+\multicolumn{5}{l}{\textit{Area 2: learning strategies, all labels (lead II)}} \\
+\quad 1D CNN from scratch (reference) & lead II & \comparisonParamsOneleadCnn{} & \comparisonTestAurocMeanOneleadCnn{} $\pm$ \comparisonTestAurocSdOneleadCnn{} & \comparisonTestFOneMeanOneleadCnn{} $\pm$ \comparisonTestFOneSdOneleadCnn{} \\
+\quad ECG-GPT from scratch & lead II & \comparisonParamsScratchFOneZeroZero{} & \comparisonTestAurocMeanScratchFOneZeroZero{} $\pm$ \comparisonTestAurocSdScratchFOneZeroZero{} & \comparisonTestFOneMeanScratchFOneZeroZero{} $\pm$ \comparisonTestFOneSdScratchFOneZeroZero{} \\
+\quad ECG-GPT, linear probe (frozen) & lead II & \comparisonParamsProbeFOneZeroZero{} & \comparisonTestAurocMeanProbeFOneZeroZero{} $\pm$ \comparisonTestAurocSdProbeFOneZeroZero{} & \comparisonTestFOneMeanProbeFOneZeroZero{} $\pm$ \comparisonTestFOneSdProbeFOneZeroZero{} \\
+\quad ECG-GPT, fine-tuning & lead II & \comparisonParamsFinetuneFOneZeroZero{} & \comparisonTestAurocMeanFinetuneFOneZeroZero{} $\pm$ \comparisonTestAurocSdFinetuneFOneZeroZero{} & \comparisonTestFOneMeanFinetuneFOneZeroZero{} $\pm$ \comparisonTestFOneSdFinetuneFOneZeroZero{} \\
+\quad CLIP ViT-B/32, zero-shot (no labels) & lead II image & --- & \comparisonTestAurocMeanZeroshot{} & \comparisonTestFOneMeanZeroshot{} \\
+\addlinespace
+\multicolumn{5}{l}{\textit{Published, other setting}} \\
+\quad resnet1d\_wang~\cite{strodthoff2021deep} & 12 leads & & \comparisonPublishedStrodthoffResnetOneDWang{} & \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

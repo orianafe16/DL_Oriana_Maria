@@ -1,0 +1,51 @@
+% =====================================================================
+% 6. Final comparison and conclusions
+% =====================================================================
+\section{Final comparison and conclusions}\label{sec:discussion}
+
+\subsection{All final models}
+
+Table~\ref{tab:min_final} collects the final models of areas 1 and 2 on the test fold, and
+Table~\ref{tab:min_per_class} gives the AUROC of each superclass.
+
+\input{common/floats_min/tab_min_final}
+\input{common/floats_min/tab_min_per_class}
+
+The published row comes from a different setting (windows of 2.5\,s whose predictions are combined,
+another optimiser and schedule, and one model instead of a mean over seeds \cite[p.~1521]{strodthoff2021deep}),
+so it is only a sanity check: our best model, the 12-lead CNN (\cnnFinalTestMacroAurocMean{}), is close to
+the best single model of the benchmark (\comparisonPublishedStrodthoffResnetOneDWang{}). The goal of this
+project was to understand the models, not to beat the state of the art.
+
+Per class, the CNN ranks NORM best (\comparisonTestAurocNORMMeanTwelveCnn{}) and HYP worst
+(\comparisonTestAurocHYPMeanTwelveCnn{}), the rarest class. An AUROC says how well records are ranked, not
+how a model behaves once a decision threshold is fixed, and these models were trained and tested on one
+dataset without external validation: they are a study of architectures, not a diagnostic tool.
+
+\subsection{Limitations}
+
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+  \item One dataset, five labels and small models with a budget of 50 epochs; the generators had not
+        converged at that limit.
+  \item Three seeds per final model: each standard deviation rests on three values.
+  \item The pre-trained ECG-GPT saw only the training folds of PTB-XL, the same dataset it is later used
+        on.
+  \item The interpretation figures (feature maps, attention weights) were read on a few records; what
+        they suggest is an observation, not a measured result.
+\end{itemize}
+
+\subsection{Conclusions}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{Reusing the same weights along time is what matters.} Convolutions with global pooling are
+        the most effective of the basic modules for this task; recurrent and attention models come close,
+        and a dense network on the raw signal does not.
+  \item \textbf{Pre-training without labels gives a better start, not better features.} Our ECG-GPT is a
+        better starting point than random weights when it is fine-tuned, but its frozen features are weak,
+        and it does not beat a CNN trained from scratch on the same lead.
+  \item \textbf{Zero-shot needs a shared space that covers the task.} CLIP recognises an ECG, but not its
+        diagnosis.
+  \item \textbf{A generator is judged by its samples too.} A small autoregressive Transformer or LSTM learns
+        to generate plausible ECG beats if the next sample is drawn with a sensible temperature; greedy
+        search fails completely, and the causal mask is what keeps training honest.
+\end{enumerate}

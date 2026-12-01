@@ -1,0 +1,71 @@
+% Structured summary of Oriana's PRDL report (theory and critical analysis).
+\section*{Structured summary}
+\addcontentsline{toc}{section}{Structured summary}
+
+\paragraph{Scope.}
+An electrocardiogram (ECG) records the electrical activity of the heart. We used \edaNRecordsAll{}
+ten-second, 12-lead ECGs from the public PTB-XL dataset \cite{wagner2020ptbxl} to ask one question: can a
+neural network tell, from the signal alone, which of five groups of findings a record belongs to? The
+groups are normal (NORM), myocardial infarction (MI), ST/T changes (STTC), conduction disturbances (CD) and
+hypertrophy (HYP); a record can belong to several, so the network answers five yes/no questions per record.
+This report uses that problem to explain and analyse, one area at a time, the ideas behind (1) core
+architectures (dense network, convolutional network, recurrent networks with and without attention,
+Transformer), (2) learning strategies (training a model without labels and reusing it, and using a model
+on a task it was never trained for) and (3) generative AI (a model that writes ECG signals one sample at a
+time). For each model it states what the model assumes, why it should or should not suit an ECG, and then
+checks that against a simple experiment. We are a team of two. I wrote the theory and the analysis of
+the dense network, the convolutional network and the generators; Mar\'ia's recurrent networks and
+Transformer, and the experiments of the learning strategies that we did together, I summarise and
+attribute.
+
+\paragraph{Core methodology.}
+Each idea is tested with a small experiment of our own, built from the class notebook of its module and
+adapted to the ECG, under a fair comparison: every model gets the same data, loss,
+optimiser and training budget, so a difference in the results can only come from the model. The split keeps
+all records of a patient in the same part (training, validation or test). Each final model was chosen on
+the validation part, trained with three random seeds and evaluated once on the test part; I report the mean
+and the standard deviation. The score is the macro AUROC: for each group, how well the model ranks records
+that have the finding above those that do not (0.5 is guessing, 1 is perfect), averaged over the five
+groups. Statements taken from papers rest on quotes checked against the PDF; explanations of our own
+results are written as hypotheses unless an experiment supports them.
+
+\paragraph{Main findings.} Table~\ref{tab:summary} gives the test score of each final model.
+
+\input{oriana/summary_table}
+
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Architectures: what matters is reusing the same weights along time.} The dense network
+        has a separate weight for every moment of the signal, so it must learn the same heartbeat again
+        at every position, and it barely beats the trivial baseline. The convolutional network slides one
+        small filter along the signal, so it recognises a pattern wherever it occurs; it is
+        \cnnDiffDenseMean{} better with far fewer parameters and is the best model. Recurrent models and
+        the Transformer also reuse weights along time and come close. Mar\'ia's analysis explains why
+        attention adds little here (over the recurrent states it behaves like a plain average) and why the
+        Transformer does not need the order of its parts.
+  \item \textbf{Learning strategies: pre-training helps only if the whole network is then adjusted.} The
+        ECG-GPT, trained without labels to predict the next sample of lead II, gains
+        \transferTestDiffMeanFinetuneVsScratchFOneZeroZero{} over the same network from scratch when all its
+        weights are adjusted (fine-tuning); with its weights frozen it is worse than scratch. Our
+        hypothesis is that predicting the next sample rewards local detail more than the global features
+        that separate the groups. A convolutional network from scratch on lead II is still better. The
+        zero-shot model CLIP recognises an ECG image as an ECG but not its diagnosis
+        (\zeroshotTestMacroAuroc{}, close to guessing); we think ECGs paired with diagnoses are rare in its
+        training data.
+  \item \textbf{Generation: the model learns the shape of the ECG, and how the next sample is chosen
+        decides the result.} The ECG-GPT predicts the next sample with \generativeBitsMeanBase{} bits of
+        uncertainty, against \generativeBigramBitsVTwoFiveSix{} for a model that only counts which value
+        follows which. Always taking the most likely value gives a flat line, moderate randomness
+        (temperature 0.8--1) gives realistic heartbeats with an imprecise rate, and too much (1.5) gives
+        noise.
+\end{itemize}
+
+\paragraph{Key conclusions.}
+For this problem, filters that are reused along time matter more than the name of the architecture or than
+pre-training without labels. Pre-training gives a better starting point for fine-tuning, but not features
+that are useful on their own. A zero-shot model needs training data that cover the task, not only the type
+of input. A generator must be judged by its samples as well as by its score. Limits: one dataset and five
+labels, small models trained for at most 50 epochs, a model pre-trained on the same dataset it is later used
+on, interpretations that are hypotheses and not tested claims, and no validation on other data or in a
+clinical setting.
+\par\smallskip\noindent\textit{Where to find what.} This PRDL report is the theory and the critical
+analysis; the code, the training details and the PyTorch implementation are in the companion MLLB report.

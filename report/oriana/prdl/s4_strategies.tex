@@ -1,0 +1,73 @@
+% =====================================================================
+% 4. Area 2: learning strategies (shared tasks, OF + MM)
+% =====================================================================
+\section{Area 2: learning strategies}\label{sec:strategies}
+
+\subsection{Concepts}
+
+Transfer learning and self-supervised learning ``both re-use knowledge'', but transfer learning is
+usually trained ``with manually labelled data'', while self-supervised learning builds a more general
+model ``without manual labels'' by solving a \emph{pretext task}, an artificial task whose answer is
+contained in the data itself \cite{course_summary_0910}. A pre-trained network can be re-used in two ways:
+``fitting a linear classifier on a representation extracted from the model'' (a \emph{linear probe}: the
+network is frozen and only a new output layer is trained) or ``end-to-end fine-tuning of the model''
+(all weights are trained again) \cite[p.~11]{radford2021learning}. Fine-tuning usually lowers the
+learning rate ``to prevent catastrophic forgetting'' \cite[p.~6]{soltanieh2023indistribution}, that is,
+to avoid that large updates erase what the network learnt in pre-training. \emph{Zero-shot}
+classification uses no labelled example of the target task at all; when inputs and labels are of
+different kinds (an image and a sentence) it is possible ``thanks to a Multimodal Correspondence''
+\cite{course_summary_0910}: both are mapped into the same vector space, where an image can be compared
+with the sentence that describes it. Appendix~\ref{app:strategies} summarises all the learning strategies
+of the course.
+
+\subsection{Self-supervised pre-training and transfer}
+
+The ECG-GPT of area 3 (Section~\ref{sec:generative}, my block) is our self-supervised model: a small
+Transformer trained to predict the next sample of lead II, with no diagnostic label. Its pretext task is
+the GPT recipe, a ``standard language modeling objective'' \cite[p.~3]{radford2018improving}, applied to
+the ECG turned into a sequence of symbols. Large models pre-trained in this way on very broad data are
+called \emph{foundation models}; ours was pre-trained on the training folds of PTB-XL only, so it is a
+foundation model only in a very modest sense.
+
+To classify the five superclasses, the network without its next-sample output layer gives one vector per
+record (the mean of its outputs over all the positions of the record), followed by dropout and a Linear
+layer. Three strategies use exactly this architecture and input (lead II) with all the training labels:
+\emph{from scratch} (random weights, all trainable, learning rate $10^{-3}$), \emph{linear probe}
+(pre-trained network frozen, only the new layer trained) and \emph{fine-tuning} (pre-trained weights, all
+trainable, learning rate $10^{-4}$, as in the course notebook \cite{course_nb_transfer}). As a reference on
+the same input we trained the CNN of Section~\ref{sec:cnn} on lead II only.
+
+\textbf{Results} (Table~\ref{tab:min_final}).
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Pre-training pays off when the whole network is adapted.} Fine-tuning beats the same
+        network from scratch by \transferTestDiffMeanFinetuneVsScratchFOneZeroZero{} of test macro AUROC.
+  \item \textbf{The frozen features say little about the diagnosis.} The linear probe is worse than
+        training from scratch (\transferTestDiffMeanProbeVsScratchFOneZeroZero{}). \emph{Hypothesis:}
+        predicting the next sample rewards the local detail of the waveform more than the global features
+        that separate the classes.
+  \item \textbf{Architecture still beats pre-training here.} On the same input, the CNN trained from
+        scratch remains better than the fine-tuned ECG-GPT
+        (\comparisonTestDiffMeanFinetuneFOneZeroZeroVsOneleadCnn{}).
+\end{enumerate}
+
+\subsection{Zero-shot learning with CLIP}
+
+Our ECG-GPT has no text side, so it can be transferred but cannot classify zero-shot. To study zero-shot we
+used CLIP, the model of the course notebook \cite{course_nb_clip}, trained on 400 million image--text pairs
+from the Internet \cite[p.~3]{radford2021learning}. CLIP maps an image and a sentence to vectors of the same
+space; it classifies an image by the \emph{cosine similarity} (the cosine of the angle between two
+vectors, 1 when they point the same way) between the image and each class sentence, scaled and passed
+through a softmax \cite[p.~6]{radford2021learning}. Nothing was trained, and the sentences were fixed
+before the run.
+
+\input{common/floats/fig_zeroshot_examples}
+
+On CIFAR-100, a set of everyday photographs where zero-shot is expected to work, CLIP picks the right class
+for a share \zeroshotCifarTopOneNotebook{} of the test images (chance: \zeroshotCifarChanceTopOne{}). On
+ECG images drawn from lead II, CLIP recognises \emph{what kind} of image it sees (``an electrocardiogram''
+is the closest of six sentences for \zeroshotFracModalityEcgTestPct{} of the test records) but not the
+diagnosis: macro AUROC \zeroshotTestMacroAuroc{}, near chance and below the trivial model. For MI the AUROC
+is \zeroshotTestAurocMI{}, below 0.5: CLIP tends to give \emph{higher} MI scores to records without MI than
+to records with it. Our \emph{hypothesis} is that ECG traces paired with their diagnoses are too rare in
+its training pairs. The contrast with CIFAR-100 shows the condition for zero-shot: the shared image--text
+space must cover the task (here, the link between a waveform and a diagnosis), not only the type of image.

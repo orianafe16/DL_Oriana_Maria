@@ -187,7 +187,7 @@ class TransferClassifier(nn.Module):
 
     freeze=True is the linear probe: the backbone's parameters do not
     require gradients (the optimiser of src/train.py only receives
-    trainable parameters, D14) and the backbone stays in eval mode even
+    trainable parameters) and the backbone stays in eval mode even
     when the loop calls model.train(): its dropout is off, so a record
     always gives the same vector, as a fixed feature extractor should."""
 

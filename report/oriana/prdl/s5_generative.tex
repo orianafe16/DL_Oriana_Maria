@@ -1,0 +1,117 @@
+% =====================================================================
+% 5. Area 3: generative AI, autoregressive generators of the ECG (own block)
+% =====================================================================
+\section{Area 3: autoregressive generation of the ECG (own block)}\label{sec:generative}
+
+\subsection{Theory: autoregressive models}
+
+An autoregressive model generates a sequence one element at a time, each one conditioned on the ones
+before. It writes the probability of a sequence as a product of conditional probabilities,
+\begin{equation}
+p(u_1,\dots,u_T) = \prod_{t=1}^{T} p(u_t \mid u_1,\dots,u_{t-1}),
+\end{equation}
+and learns only the probability of the next symbol given the past. GPT-style language models are trained
+with ``a standard language modeling objective'' \cite[p.~3]{radford2018improving}, using ``a 12-layer
+decoder-only transformer with masked self-attention heads'' \cite[p.~5]{radford2018improving}:
+\emph{decoder-only} means that the model has a single stack of Transformer blocks that reads the past and
+predicts what comes next. Two ideas make training efficient. \emph{Teacher forcing}: the input is the true
+sequence and the target is the same sequence shifted by one, so every position of a window is a training
+example. The \emph{causal mask}: the attention score of every future position is set to $-\infty$ before
+the softmax, so position $t$ sees only $u_1,\dots,u_t$, and the whole window is processed in one parallel
+pass without the model reading its own target. The loss is the cross-entropy between the predicted
+distribution and the observed next symbol, the usual loss of a language model
+\cite[p.~3]{chelba2017ngram}. To generate, the model samples one symbol, appends it to the input and
+repeats.
+
+\subsection{Design}
+
+\paragraph{Tokens.} A language model works on a finite set of symbols, the \emph{tokens}. PTB-XL stores
+every sample as an integer number of microvolts, so lead II can be turned into a sequence of tokens: the
+amplitude range is cut into $V$ levels of $\Delta$ microvolts each, and every sample becomes the number of
+its level, as the characters of a text become numbers in the course text-generation notebooks. The range is
+2.56\,mV wide and was fixed from the training records; the few samples outside it (a share \generativeClipFracLowTrain{} of the training samples
+below it and \generativeClipFracHighTrain{} above it) are assigned to the first or the last
+level. The baseline uses $V = 256$ levels of 10\,\textmu V; we also trained $V = 2560$ levels of
+1\,\textmu V, one token per microvolt. Turning amplitudes into discrete symbols is also the approach of
+recent ECG language models \cite[p.~2]{han2025ecgbyte}.
+
+\paragraph{Model.} The \emph{ECG-GPT} is a decoder-only Transformer. Each token is first replaced by a
+learned vector (its \emph{embedding}); a fixed pattern of sines and cosines is added to tell the model the
+position of each token (\emph{sinusoidal positional encoding}). Then come two Pre-LN blocks with causal
+self-attention (four heads; Mar\'ia's attention module with the mask switched on), a final layer
+normalisation and a Linear layer that gives one score per level (\generativeParamsBase{} parameters). As a
+comparison we trained a two-layer \emph{LSTM} of about the same size. Both read windows of 250 samples
+(2.5\,s) drawn at random from the training records (no label is used) and are evaluated on the validation
+records; the test fold is never read.
+
+\paragraph{Metric.} The cross-entropy measures how surprised the model is by the true next value: the lower,
+the better the prediction. But it depends on the size of the tokens: with coarse tokens (few levels) the
+right token is easier to guess, so the cross-entropy of two vocabularies cannot be compared directly. We
+therefore convert it into \emph{bits per sample}: the number of bits needed to identify the exact
+microvolt value of the next sample, which is the same question for every vocabulary. These are the bits
+needed for the token plus the bits needed to choose one of the $\Delta$ microvolt values inside it, if all
+of them are equally likely: $(\mathrm{CE} + \ln \Delta)/\ln 2$, with the cross-entropy CE measured in
+\emph{nats} (natural-logarithm units; dividing by $\ln 2$ turns nats into bits). Reporting entropy in bits
+per symbol has a precedent in character-level models \cite[p.~8]{pascanu2013difficulty}; the correction for
+the token width is our own argument.
+
+\subsection{Results}
+
+\input{oriana/floats/tab_min_generative}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{The models learn more than local smoothness} (Table~\ref{tab:min_generative}): the
+        ECG-GPT codes the next sample with \generativeBitsMeanBase{} bits, against
+        \generativeBigramBitsVTwoFiveSix{} for a bigram model, which only counts how often each value
+        follows each other value, and \generativeUniformBits{} for uniform guessing.
+  \item \textbf{Finer tokens and the LSTM do better.} One token per microvolt needs the fewest bits, and
+        this model is the one reused in area 2. At the same size, the LSTM also needs fewer bits than the
+        baseline ECG-GPT; we have not established why.
+  \item \textbf{Without the causal mask the model reads the answer.} Trained without the mask, the model
+        sees the next sample in its own input: its training cross-entropy falls to
+        \generativeCeMeanNoMask{} nats within a few epochs. At the last position of the window, the only
+        one whose target is not in its input, it is worse than the baseline (\generativeCeLastMeanNoMask{}
+        against \generativeCeLastMeanBase{} nats). The mask is what keeps parallel training honest.
+\end{enumerate}
+
+The three generators of the table stopped at the 50-epoch limit in every seed (mean number of epochs:
+\intval{\generativeEpochsRunMeanBase}, \intval{\generativeEpochsRunMeanVocabTwoFiveSixZero} and
+\intval{\generativeEpochsRunMeanLstm}), so they had not fully converged; the comparisons are at equal
+budget.
+
+\subsection{Generation and sampling}
+
+Each generator received the first 2\,s of \generativeGenNRecords{} validation records as a prompt and
+generated the next 8\,s, one sample at a time, as in the course notebooks \cite{course_nb_sampling}. We
+compared three ways of choosing the next sample: \emph{greedy search} (always the most probable token),
+sampling with a \emph{temperature} $T$ (the scores are divided by $T$ before the softmax: a low $T$
+concentrates the probability on the most likely tokens, a high $T$ spreads it) and \emph{top-$k$}
+sampling, introduced by Fan et al., who ``randomly sample from the $k = 10$ most likely candidates''
+\cite[p.~893]{fan2018hierarchical}. To judge the generated signals we compared them with the real
+continuation of the same record: the ratio of their standard deviations (1 means a realistic amplitude)
+and the heart rate, in beats per minute (bpm), found from the R peaks, the tallest point of each beat.
+
+\input{common/floats/fig_generative_samples}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{Greedy search collapses to a flat line} (Figure~\ref{fig:generative_samples}): for the
+        LSTM and for the ECG-GPT with 2560 levels, the share of flat generated signals is
+        \generativeGenLstmGreedyFracFlat{} and \generativeGenVocabTwoFiveSixZeroGreedyFracFlat{}. Between two
+        beats the ECG is almost flat, so the most probable next value is the same value, and the model
+        never leaves it; this is the ECG version of the repetitive loops of greedy text generation.
+  \item \textbf{Temperature controls realism.} At $T = 1$ the baseline ECG-GPT generates beats with a
+        realistic amplitude (standard-deviation ratio \generativeGenBaseTOneZeroStdRatio{}) but an imprecise
+        rate: its heart rate differs from that of the real continuation by
+        \intval{\generativeGenBaseTOneZeroHrMae}\,bpm on average, for real rates of about
+        \intval{\generativeRealHrMean}\,bpm. At $T = 1.5$ the output is noise, much larger than the real
+        signal (ratio \generativeGenVocabTwoFiveSixZeroTOneFiveStdRatio{} for the 2560-level model).
+  \item \textbf{A good top-$k$ value depends on the token size.} With 2560 levels, the ten most likely
+        tokens are typically values a few microvolts apart, so top-$k$ with $k = 10$ behaves almost like
+        greedy search: \generativeGenVocabTwoFiveSixZeroTopkOneZeroFracFlat{} of its signals are flat.
+\end{enumerate}
+The best density model is not the best sampler. The 2560-level ECG-GPT needs the fewest bits, but at
+$T = 1$ its heart-rate error (\intval{\generativeGenVocabTwoFiveSixZeroTOneZeroHrMae}\,bpm) is larger than
+that of the 256-level model (\intval{\generativeGenBaseTOneZeroHrMae}\,bpm) and of the LSTM
+(\intval{\generativeGenLstmTOneZeroHrMae}\,bpm): predicting the next sample well and producing realistic
+signals are different things. The heart rate comes from a simple threshold rule on the R peaks, not from a
+validated detector.

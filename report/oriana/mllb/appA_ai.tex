@@ -1,0 +1,58 @@
+% =====================================================================
+% APPENDIX A (MLLB): use of AI code assistants
+% Source: docs/AI_USAGE_LOG.md (Bounty candidates B18, B9; one report per error).
+% =====================================================================
+\appendixbanner{APPENDIX A: USE OF AI CODE ASSISTANTS}
+\addcontentsline{toc}{section}{Appendix A: Use of AI code assistants}\appendixlabel{A}{app:ai-code}
+
+\subsection*{Workflow}
+
+The environment and the control rules are in Section~\ref{sec:ai-env}. For each block the assistant
+proposed the decisions, we accepted or changed them, the assistant wrote the code and its tests and ran
+them on a CPU copy with synthetic data, and we ran the tests, the smoke run, the real runs and the report
+on the laptop, pasting the output back. After the runs the assistant recomputed the main metrics from
+the saved predictions and compared them with the summaries before summarising the results. Every step is
+logged in \texttt{docs/AI\_USAGE\_LOG.md}.
+
+\subsection*{AI Error Bounty sheets}
+
+Each sheet gives the error, how it was detected and how it was corrected, with what we learned from it.
+The other code errors of the project are documented in Mar\'ia's MLLB report.
+
+\subsubsection*{Sheet C1. A legend over a data point (Claude)}
+\begin{description}[style=nextline,leftmargin=1.2em]
+  \item[Prompt] Write the final comparison of all models: table and overview figure of every final model.
+  \item[Faulty response] \texttt{src/comparison.py::figure\_overview} fixed the legend at
+        \texttt{loc="lower left"}, the corner where the lowest row, zero-shot CLIP (macro AUROC near 0.5),
+        is drawn. The assistant inspected the figure on synthetic and on real data without noticing it.
+  \item[Detected by] Me, when reading the final figures for this report.
+  \item[Proof] In the overview figure, before the fix, the dot and the bar of CLIP lay under the legend
+        box.
+  \item[Correction] Legend outside the axes (\texttt{loc="center left", bbox\_to\_anchor=(1.01, 0.5)});
+        figure regenerated and inspected; no number changed.
+  \item[Reproduction] Put back \texttt{loc="lower left"} and run \texttt{python -m src.comparison report}.
+  \item[Reflection] ``Figure inspected'' had meant checking that the numbers were right, not that every
+        point was visible. What I learned: a figure has to be checked as a reader sees it.
+\end{description}
+
+\subsubsection*{Sheet C2. Commands without the repository folder (Claude)}
+\begin{description}[style=nextline,leftmargin=1.2em]
+  \item[Prompt] What to run after the code of the learning-strategy block was delivered.
+  \item[Faulty response] Activation of the environment and \texttt{python -m pytest -q tests} without a
+        \texttt{cd} into the repository folder, although the terminal prompt showed its parent folder.
+  \item[Detected by] Me, when the first command failed in my terminal.
+  \item[Proof] PowerShell answered that \texttt{.venv\textbackslash Scripts\textbackslash activate} was
+        not found and ``ERROR: file or directory not found: tests''.
+  \item[Correction] Every later list of commands starts with a \texttt{cd} into the repository folder.
+  \item[Reproduction] From the parent folder of the repository, \texttt{python -m pytest -q tests} gives
+        the same error.
+  \item[Reflection] A small error, but it shows that the assistant reasons about the repository, not
+        about the terminal the user is in. What I learned: read the folder in the prompt before running a
+        command.
+\end{description}
+
+\subsection*{Reflection}
+
+Both errors were found because we ran everything ourselves and compared the result with what it should
+have been. The rule that the assistant proposes and explains while we decide and execute is what made
+them visible.

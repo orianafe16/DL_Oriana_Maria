@@ -1,0 +1,20 @@
+% Oriana's copy: generators on validation, bits per sample (macros only).
+\begin{table}[htbp]
+\centering
+\caption[Autoregressive generators (validation)]{Autoregressive generators of lead II on the validation
+fold: bits needed to code the next sample (lower is better; mean $\pm$ SD over seeds 42--44 for the trained
+models). The test fold was never used by this block.}
+\label{tab:min_generative}
+\small
+\begin{tabular}{lrc}
+\toprule
+Model & Parameters & Bits per sample \\
+\midrule
+Uniform guess over the 2560 microvolt values of the range & --- & \generativeUniformBits{} \\
+Bigram counting model, 256 levels & --- & \generativeBigramBitsVTwoFiveSix{} \\
+ECG-GPT, 256 levels of 10\,\textmu V (baseline) & \generativeParamsBase{} & \generativeBitsMeanBase{} $\pm$ \generativeBitsSdBase{} \\
+ECG-GPT, 2560 levels of 1\,\textmu V (reused in area 2) & \generativeParamsVocabTwoFiveSixZero{} & \generativeBitsMeanVocabTwoFiveSixZero{} $\pm$ \generativeBitsSdVocabTwoFiveSixZero{} \\
+LSTM of the same size, 256 levels & \generativeParamsLstm{} & \generativeBitsMeanLstm{} $\pm$ \generativeBitsSdLstm{} \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,310 @@
+% =====================================================================
+% APPENDIX B (PRDL): learning strategies
+% Part 1: Oriana's own Ensemble Learning appendix (her first assignment).
+% Part 2: summary of the other strategies, as each group presented them
+%         (class assignments; page = PDF page). Transfer learning: from the
+%         literature (Zhuang et al.).
+% =====================================================================
+\appendixbanner{APPENDIX B: LEARNING STRATEGIES, MAIN TAKEAWAYS}
+\addcontentsline{toc}{section}{Appendix B: Learning strategies, main takeaways}\appendixlabel{B}{app:strategies}
+
+This annex collects the learning strategies of the course. The first part is our group's topic, ensemble
+learning; the last part summarises the other strategies as the groups presented them in class.
+
+\subsection*{Classical learning paradigms}
+
+Supervised learning works from examples that already carry the right answer: each
+training case pairs a set of inputs with a known target, and the model adjusts itself to
+close the gap between its predictions and those targets \cite{hastie2009}. The task is
+regression when the target is a number, such as a price or a glucose level, and
+classification when it is a category, such as spam versus legitimate email. Typical
+algorithms include linear and logistic regression, k-nearest neighbors, decision trees,
+support vector machines, and neural networks trained with backpropagation. Applications
+include recognizing handwritten digits from pixel data, filtering spam by word frequency,
+and predicting heart attack risk from clinical variables \cite{hastie2009}.
+
+Unsupervised learning gets no target at all. Instead of minimizing an error against a
+known answer, it looks for structure already sitting in the data: groups of similar
+points, directions of high variance, or an underlying distribution \cite{hastie2009}.
+Without ground truth to check against, judging an unsupervised model usually comes down
+to internal measures like cluster compactness rather than a clean loss function. The two
+main families are clustering, grouping similar observations with methods like k-means,
+hierarchical clustering, or DBSCAN, and dimensionality reduction, which compresses many
+variables into a few while keeping most of the useful information, typically through PCA
+or its kernel variants. It is used for grouping gene expression profiles, segmenting
+customers for marketing, and flagging anomalies in financial transactions \cite{hastie2009}.
+
+Reinforcement learning is built around trial and error instead of examples. An agent acts
+inside an environment and gets a reward signal telling it how good or bad that action
+was, without ever being told what the right action would have been \cite{sutton2018}.
+That is the key difference from supervised learning: the feedback only evaluates what
+happened, it does not instruct. The agent constantly weighs exploiting what already works
+against exploring something that might work better, formalized through the Markov
+decision process, where the next state depends only on the current one and the action
+taken. Foundational methods include dynamic programming, temporal-difference learning,
+and Q-learning, and pairing these ideas with deep networks produced algorithms like Deep
+Q-Networks \cite{sutton2018}. It is the paradigm behind game-playing systems such as
+AlphaGo, as well as robotic control and autonomous vehicle navigation.
+
+None of this changes with ensemble learning: what changes is not the kind of feedback a
+model receives, but what is done with several trained models once they already exist.
+
+\subsection*{Ensemble learning}
+
+A random forest does not introduce a new kind of training signal: it is still a
+supervised model. Ensemble learning trains several base models, often called weak
+learners, and combines their outputs into a single prediction that in practice tends to
+beat any of the individual models it is built from \cite{mienye2022,mohammed2023}. A high
+score from one ensemble does not by itself prove that its training procedure generalizes
+better than a single model's, and a credible comparison still needs a clearly defined
+objective, a proper train/test separation, and metrics that match the question being
+asked. The logic behind why ensembles tend to help at all is close to
+the wisdom of crowds: if each base model does at least a bit better than random guessing,
+and their mistakes are not all correlated, combining their votes cancels out a good part
+of the individual errors. The bias-variance decomposition gives this a more formal
+footing. A model can go wrong by being too simple for the problem (high bias) or too
+sensitive to the particular training sample it saw (high variance); averaging several
+independently trained models lowers variance without raising bias, while reweighting
+examples so later models correct earlier mistakes instead lowers bias. Formally, if $M$
+predictors have equal error variance $\sigma^2$ and equal pairwise error correlation
+$\rho$, the variance of their average is
+\begin{equation}
+  \mathrm{Var}\left(\frac{1}{M}\sum_{m=1}^{M} \hat{f}_m(x)\right)
+  = \sigma^2 \left(\rho + \frac{1-\rho}{M}\right).
+  \label{eq:ensemble-variance}
+\end{equation}
+More models help most when their errors are weakly correlated; they cannot remove an
+error shared by every model. This is why both individual accuracy and diversity matter in
+a random forest. Breiman's analysis puts an exact number on that trade-off: for a forest
+whose trees have mean pairwise correlation $\bar\rho$ and strength $s$ (roughly, how much
+better than chance each tree predicts on average), the generalization error is bounded by
+\begin{equation}
+  PE^* \;\leq\; \bar\rho\,\frac{1-s^2}{s^2}.
+  \label{eq:breiman-bound}
+\end{equation}
+The bound shrinks as correlation $\bar\rho$ goes down or strength $s$ goes up, so a good
+ensemble needs base models that are both accurate and diverse in their mistakes
+\cite{breiman2001}. Equations~\ref{eq:ensemble-variance} and~\ref{eq:breiman-bound} are
+intuitions under their stated assumptions, not a guarantee that any ensemble will improve
+on a single well-chosen baseline.
+
+Supervised, unsupervised, and reinforcement learning are defined by what kind of feedback
+is available during training: labeled targets, unlabeled structure, or a reward. Ensemble
+learning is defined by something else, by what is done with a set of models once they
+already exist, and it can be applied on top of any of the three \cite{mienye2022}. Most
+ensemble methods were developed for supervised learning, where the overlap is strongest,
+but the same idea shows up elsewhere: cluster ensembles combine several unsupervised
+partitions into one consensus result, and recent work uses multiple value or policy
+estimates together in reinforcement learning to stabilize training \cite{mohammed2023}. It
+makes more sense to think of ensemble learning as something that cuts across the three
+classical paradigms than as a fourth one next to them.
+
+Three strategies cover most of what ensemble learning does, and they also supply its
+representative algorithms, summarized in Table~\ref{tab:ensemble_strategies}.
+
+\begin{table}[h]
+\centering
+\caption{Core ensemble strategies and their representative algorithms}
+\label{tab:ensemble_strategies}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Strategy} & \textbf{How predictions are combined} & \textbf{Main consideration} \\
+\midrule
+Bagging &
+Train each base model on a different bootstrap sample; combine by voting or averaging.
+Random Forest also samples features at each split \cite{breiman2001}. &
+Trains in parallel; mainly reduces variance, which is why it works well with unstable
+models like deep decision trees. Correlated trees limit the gain. \\
+\addlinespace
+Boosting &
+Fit models sequentially so each one corrects the previous ones' mistakes. AdaBoost
+reweights misclassified cases \cite{freund1997}; gradient boosting, XGBoost, and LightGBM
+fit each new model to the error gradient instead \cite{hastie2009,mienye2022}. &
+Trains sequentially; mainly reduces bias. More exposed to noisy or mislabeled data than
+bagging. \\
+\addlinespace
+Stacking &
+Train diverse base learners and feed their predictions into a second-level model that
+learns how to combine them \cite{mohammed2023}. &
+Can beat a fixed voting rule, but adds complexity; base models' predictions must be
+properly held out to avoid leakage. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Across all three strategies, the relevant hyperparameters (number of estimators, tree
+depth or feature sampling, boosting learning rate, meta-learner complexity) should be
+tuned on training/validation data rather than on the final test set.
+
+These methods show up constantly in applied work. Tree-based ensembles reach over 95\%
+accuracy on standard heart disease datasets, and XGBoost models trained on routine blood
+tests have flagged likely COVID-19 cases with over 99\% accuracy \cite{mienye2022}. Random
+forests combined with feature selection reach similar numbers on credit card fraud
+detection, and gradient-boosted trees are a common choice for real estate valuation and
+fraud detection more broadly \cite{mohammed2023}.
+
+\subsection*{Connection to Deep Learning}
+
+A neural network represents a parametric function $f(x;\theta)$, whose weights and biases
+are learned by backpropagation and gradient-based optimization. Its hidden layers extract
+features, while a final layer maps those features to the output. Sufficiently expressive
+networks can approximate a broad range of functions, but expressiveness alone does not
+ensure successful training or generalization. Ensemble learning can combine independently
+trained networks, for example by averaging their predicted class probabilities; the added
+computation is worthwhile only if it improves the result over well-chosen individual
+models \cite{mohammed2023}. Other learning techniques act at different points in this
+process: transfer learning reuses a trained feature-extraction backbone for a new task,
+and self-supervised learning can train such a backbone with a pretext task that does not
+require manual labels. These methods can be combined with an ensemble, but combining
+models is not the same as learning a transferable representation; the summaries at the end
+of this appendix put all these techniques side by side.
+
+\subsection*{A preliminary experiment}
+
+As a first practical check, our group implemented and compared a single decision tree
+against several ensemble methods (random forest, AdaBoost, gradient boosting, and a
+stacking ensemble) on a real classification task, evaluated with accuracy, sensitivity,
+specificity, balanced accuracy, and ROC-AUC. Two questions guided the experiment: whether
+the ensembles actually outperform a single model past a trivial baseline, and whether the
+model ranked best by a single metric is also the model that is easiest to operate safely
+once a decision threshold has to be chosen. The general finding is that a single top
+metric, taken alone, does not tell the whole story: the model with the highest score on
+one criterion is not necessarily the one that reaches a safe operating point with the
+least compromise, which is why the relative cost of a missed positive case versus a false
+alarm has to guide that choice explicitly rather than being left at a default threshold.
+The notebook with the full setup, results tables, and threshold analysis belongs to that first
+assignment and is not part of the code of this project.
+
+\subsection*{Conclusion and notes on sources}
+
+Ensembling is most useful when several reasonable models make different errors. Bagging
+chiefly addresses instability, boosting learns sequential corrections, and stacking
+learns a combination from held-out predictions. None of the three removes the need for a
+sensible baseline, a sound train/test separation, and metrics matched to the application.
+This part reflects the group's first assignment on Ensemble Learning; the next part
+summarises the learning techniques covered by the other groups.
+
+\medskip
+\noindent\textit{Note on sources.} Breiman's 1996 paper on bagging and Wolpert's 1992
+paper on stacking are foundational to this topic but were not read directly; they are
+known to us through Mienye and Sun's 2022 survey \cite{mienye2022}, which is cited here
+instead wherever those ideas are discussed.
+
+% ---------------------------------------------------------------------
+\subsection*{Summary of the other learning strategies, as presented in class}
+
+After the class presentations, this is what each group explained about its strategy. We restate
+their work with its page and did not check it against the primary papers they cite; the page is the PDF
+page of each assignment.
+
+\paragraph{Self-supervised learning.} The labels are generated automatically from the data: a pretext
+task, such as hiding a word or part of an image and asking the model to recover it, makes the model learn
+representations that are later reused \cite[p.~1]{class_ssl}. The group contrasted BERT, which fills a
+hidden word using the whole sentence, with GPT, which predicts the next word seeing only what comes
+before \cite[p.~2]{class_ssl}, and also described autoencoders, which reconstruct a corrupted input
+\cite[p.~3]{class_ssl}. Self-supervised models are usually pre-trained first and fine-tuned later with few
+labels \cite[p.~1]{class_ssl}. A limit is that the automatic labels can be noisy and good pretext tasks are
+hard to design for complex data \cite[p.~2]{class_ssl}.
+
+\paragraph{Contrastive learning.} The model learns representations (embeddings) by comparing examples:
+related examples, the positive pairs, should end up close and unrelated ones, the negatives, far apart
+\cite[p.~11]{class_contrastive}. It is not the same as unsupervised learning: labels can also define the
+pairs, as in supervised contrastive learning \cite[p.~11]{class_contrastive}. A common objective, InfoNCE,
+asks the model to pick the positive among a set of candidates using cosine similarity and a temperature
+\cite[pp.~11--13]{class_contrastive}. SimCLR builds a positive pair from two augmentations of one image and
+takes the negatives from the batch; MoCo keeps a queue of past embeddings and a slowly updated second
+network; CLIP pairs each image with its caption \cite[pp.~12--13]{class_contrastive}. Its strengths are
+that it needs no manual labels and transfers well; its weaknesses are the dependence on how pairs are built,
+the need for many negatives, and false negatives \cite[p.~15]{class_contrastive}.
+
+\paragraph{Transfer learning.} Transfer learning uses knowledge from a source domain and task to improve
+learning in a target one \cite{zhuang2020comprehensive}. Approaches are grouped by what is
+transferred: instances, features, parameters or relations. In the
+inductive setting the target has labels, in the transductive setting the labels come only from the source,
+and in the unsupervised setting neither domain has labels. If the old
+knowledge hurts the new task the effect is called negative transfer \cite{zhuang2020comprehensive}. With neural networks the usual recipe is to
+pre-train a model and then re-use it either by fitting a linear classifier on frozen features or by
+end-to-end fine-tuning \cite[p.~11]{radford2021learning}, with a lower learning rate in the second case to
+prevent catastrophic forgetting \cite[p.~6]{soltanieh2023indistribution}. In the course view, transfer
+learning is usually trained with manually labelled data, whereas self-supervised pre-training uses none
+\cite{course_summary_0910}.
+
+\paragraph{Zero-shot and few-shot learning.} In few-shot learning the model must tell $N$ classes apart
+with only $K$ labelled examples of each (the support set), and it is tested on new examples of those
+classes (the query set) \cite[p.~7]{class_zeroshot}. With so few examples the risk estimate is unreliable,
+so extra prior knowledge is needed \cite[p.~6]{class_zeroshot}. In zero-shot learning there are no
+examples of the target classes; the generalised setting, where seen and unseen classes both appear, is
+harder because models lean towards the seen classes \cite[p.~7]{class_zeroshot}. The methods were grouped
+into metric-based (Siamese, Matching, Prototypical and Relation Networks), optimisation-based
+meta-learning (MAML, Reptile), semantic zero-shot (DeViSE) and foundation models such as GPT-3 and CLIP
+\cite[pp.~7--9]{class_zeroshot}.
+
+\paragraph{Preference alignment (RLHF and DPO).} The aim is to make the behaviour of a language model fit
+what people want from it \cite[p.~9]{class_preference}. Reinforcement learning from human feedback has
+three stages: supervised fine-tuning on answers chosen by humans, a reward model trained on which of two
+generated answers a human prefers, and a reinforcement-learning stage that optimises the model with that
+reward model and a reference policy \cite[p.~10]{class_preference}. It can be unstable and sensitive to
+hyper-parameters \cite[p.~10]{class_preference}. A Kullback--Leibler penalty keeps the model close to the
+reference model \cite[p.~11]{class_preference}. Direct Preference Optimization solves the same problem
+without a separate reward model and without reinforcement learning: it trains directly on pairs of
+preferred and rejected answers, and a term that is expensive to estimate cancels out
+\cite[pp.~11--12]{class_preference}.
+
+\paragraph{Meta-learning.} Meta-learning, ``learning to learn'', practises on many small tasks instead of
+many examples, so that a new task can be solved from a handful of examples \cite[pp.~1,~4]{class_meta}.
+Each training episode has a support set to adapt from and a query set to be tested on, and an
+$N$-way $K$-shot task has $N$ classes with $K$ examples each; an inner loop adapts to the task and an outer
+loop improves the learner for the next task \cite[pp.~4--5]{class_meta}. Metric-based methods, such as
+Prototypical Networks, embed the examples and classify by distance to the mean embedding of each class,
+without updating any weight at test time \cite[p.~6]{class_meta}. MAML instead learns an initialisation from
+which a few gradient steps are enough to adapt to any task, at the cost of second-order gradients
+\cite[pp.~9--10]{class_meta}. The group also noted that a good pre-trained embedding often matches these
+methods \cite[p.~8]{class_meta}, that tasks too different from the target cause negative transfer, and that
+in-context learning in large language models can be seen as meta-learning \cite[p.~11]{class_meta}.
+
+\paragraph{Multi-task learning.} One network solves several related tasks at once: shared layers learn
+common features and each task has its own output branch (head) \cite[p.~3]{class_mtl}. Each task has its
+own loss, and they are added with weights, $L_{\text{total}}=\sum_i\lambda_i L_i$ \cite[p.~6]{class_mtl}. In
+hard parameter sharing the first layers are the same for all tasks \cite[p.~4]{class_mtl}; in soft sharing
+each task keeps its own parameters, which are encouraged to be similar \cite[p.~5]{class_mtl}. The risk is
+negative transfer, when learning tasks together hurts one of them, and updates of the shared weights that
+pull in different directions \cite[pp.~6--7]{class_mtl}.
+
+\paragraph{Federated learning.} The model goes to the data instead of the data going to a central server:
+each client trains locally and sends only its update, and the server combines the updates (Federated
+Averaging is a weighted average) into a global model that is sent back, repeating the cycle
+\cite[pp.~4--5]{class_federated}. The global objective is the average of the local losses weighted by the
+amount of data of each client \cite[p.~4]{class_federated}. The group distinguished horizontal (same
+features, different samples, such as several hospitals) and vertical federated learning
+\cite[p.~5]{class_federated}. Its challenges are clients whose data differ, devices that differ,
+communication cost, and privacy that is improved but not absolute \cite[p.~5]{class_federated}.
+
+\paragraph{Causal learning.} A predictive model learns associations, but acting needs the answer to ``what
+happens if I intervene?'' \cite[p.~6]{class_causal}. Causal learning has two problems: causal discovery,
+learning the structure of the system as a graph, and causal inference, estimating the effect of an
+intervention \cite[p.~6]{class_causal}. The basic difficulty is that for each individual only one outcome
+can be observed, so the effect is never seen directly \cite[p.~6]{class_causal}. Questions are organised
+in three levels: association, intervention and counterfactuals \cite[p.~9]{class_causal}. Two frameworks
+were presented, potential outcomes and structural causal models with their graphs, and the back-door
+criterion tells which variables to adjust for to remove confounding \cite[pp.~9--10]{class_causal}. Discovery
+methods were grouped into constraint-based, score-based, functional and continuous-optimisation families, and
+effect estimators include outcome regression, inverse probability weighting, doubly robust estimators and
+double machine learning \cite[pp.~11--12]{class_causal}. All conclusions rest on assumptions that cannot be
+tested from the data \cite[p.~9]{class_causal}.
+
+\paragraph{Continual learning.} The model learns a sequence of tasks from a changing data stream without
+losing what it learned before and without retraining on all past data \cite[p.~6]{class_continual}. The
+main obstacle is catastrophic forgetting, the stability--plasticity dilemma: the network must stay plastic
+to learn and stable enough not to overwrite old knowledge \cite[p.~7]{class_continual}. The settings depend
+on whether the task identity is known at test time (task, domain and class incremental; the last is the
+hardest) \cite[p.~7]{class_continual}. Four families of solutions were described: regularisation (Elastic
+Weight Consolidation), distillation (Learning without Forgetting), replay (Gradient Episodic Memory) and
+architectural methods (Progressive Neural Networks) \cite[pp.~7--9]{class_continual}.
+
+\paragraph{AutoML.} AutoML automates the repetitive search for a model (preprocessing, algorithm,
+hyper-parameters and validation), while the user still defines the problem, the data, the metric and the
+constraints \cite[pp.~1--2]{class_automl}. It has three parts: a search space, a search strategy and a
+performance evaluation \cite[p.~1]{class_automl}. Typical strategies are choosing the algorithm and its
+hyper-parameters together, random search, Bayesian optimisation, multi-fidelity methods such as Hyperband,
+meta-learning and ensembles \cite[pp.~3--4]{class_automl}. It is not a fourth paradigm but an automation
+layer around models that follow the usual ones \cite[p.~3]{class_automl}.

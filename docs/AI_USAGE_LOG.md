@@ -215,7 +215,39 @@ Template:
 - Correction: chat DL 11 moved the comment out of the entry (the year is still unverified); the assistant recompiled and now checks the `.blg` as well (0 BibTeX errors in both reports).
 - Reproduction (how to check it again): put `% comment` after `year = {2017},` inside `chelba2017ngram` and run BibTeX on `oriana_prdl`; read the end of `oriana_prdl.blg`.
 
-### Where each error is documented (chat DL 12, 2026-11-24)
+### B20 — One structured summary used for two different reports
+- Date, chat, detected by: 2026-12-01, DL 12 Final review; detected by OF when reading the delivered PDFs.
+- Prompt: OF asked for the new structured summary "tanto para PRDL y MLLB".
+- Wrong answer: the assistant put the same summary in both reports (one `summary.tex`, only the last sentence changed), although a PRDL report is about theory and critical analysis and an MLLB report about design, implementation and evaluation.
+- Evidence that it was wrong: OF: "recuerda que el resumen debe ser adecuado a de que es el report, uno para mllb y otro para prdl"; the two summaries were identical in the two PDFs.
+- Correction: two summaries, `oriana/summary_prdl.tex` (what each model assumes and why it suits an ECG, results with hypotheses) and `oriana/summary_mllb.tex` (data pipeline, one loop, selection, reproducibility, AI control, practical lessons), with a shared results table `oriana/summary_table.tex`.
+- Reproduction (how to check it again): compare pages 3-4 of the two PDFs.
+
+### B21 — Uploaded guidelines file not read before writing the summary
+- Date, chat, detected by: 2026-12-01, DL 12 Final review; detected by OF.
+- Prompt: OF asked to rewrite the structured summary "según lo que quiere Luis" and reminded the assistant to look at the PowerPoint she had uploaded.
+- Wrong answer: the assistant wrote the first new summary from the older guidelines message and presentation and did not open `DeepLearning_Report_GuideLines_Contents_and_Summary.pptx`, already in the uploads; its headings (The question, What we did...) did not follow the four parts the slides ask for (scope, core methodology, main findings, key conclusions).
+- Evidence that it was wrong: slide 3 of the file lists the four parts; slide 17 lists the checks before submission (class notebooks and what was changed, learning chats).
+- Correction: the summaries use the four headings; the MLLB report has a table of the class notebooks used and what changed; the missing learning chats were reported to OF.
+- Reproduction (how to check it again): read slides 3 and 17 of the file and compare with the first summary draft.
+
+### B22 — Ablations taken as missing in the roles table
+- Date, chat, detected by: 2026-12-01, DL 12 Final review; detected by the assistant itself when it read `docs/PLAN_DL.md`, after telling OF to change the table.
+- Prompt: OF asked whether her final PDFs were ready to submit.
+- Wrong answer: the assistant said that the rows "Dense baseline + ablations", "CNN 1D + ablations" and the two rows of MM in the roles table should lose "+ ablations", because the team had decided not to add ablations. The decision was not to add new ablations; the ablations of T9-T12 and T14 were done.
+- Evidence that it was wrong: `docs/PLAN_DL.md`, rows T9-T12 and T14: status done; the dropout, batch-normalisation, kernel-size and 12-lead vs 1-lead runs are in the reports.
+- Correction: the rows were kept; the assistant told OF in the next message.
+- Reproduction (how to check it again): read rows T9-T14 of `docs/PLAN_DL.md`.
+
+### B23 — Reference to a removed Bounty sheet left in the text
+- Date, chat, detected by: 2026-12-01, DL 12 Final review; detected by the assistant when merging OF's Overleaf edits.
+- Prompt: OF removed Sheets C3 and C4 of her MLLB report in Overleaf and asked for a final check before submission.
+- Wrong answer: in the first check of the final PDFs the assistant said there were no leftovers, although Section 3.3 still said "(Appendix A, Sheet C3)", a sheet that no longer existed.
+- Evidence that it was wrong: `MLLB_DL_Oriana_Ferraz_Final.pdf`, Section 3.3; Appendix A has only Sheets C1 and C2.
+- Correction: Section 3.3 now points to `docs/AI_USAGE_LOG.md`; the assistant now searches every "Sheet" reference against the sheets that remain.
+- Reproduction (how to check it again): search "Sheet C" in the text of the MLLB PDF outside Appendix A.
+
+### Where each error is documented (updated 2026-12-01)
 
 Each error appears in the AI Error Bounty sheets of exactly one report, chosen by the author whose block or literature it concerns; the other reports name it and point to that report.
 
@@ -223,22 +255,26 @@ Each error appears in the AI Error Bounty sheets of exactly one report, chosen b
 |---|---|---|---|
 | B1 Likelihood rule stated from memory | María PRDL | P1 | the assistant itself, when asked to analyse the options |
 | B2, B3, B7, B11 Older copies of files left in the folder (one sheet: same error four times) | María MLLB | C2 | the assistant, re-reading the folder (rule of the common protocol from B7 on) |
-| B4 Smoke mode of the Dense report stopped | Oriana MLLB | C5 | the assistant, from the missing outputs of OF's smoke run |
-| B5 Wrong cause for `git_dirty` | Oriana MLLB | C4 | the assistant, from the `git status` pasted by OF |
+| B4 Smoke mode of the Dense report stopped | not submitted (removed by OF) | — | the assistant, from the missing outputs of OF's smoke run |
+| B5 Wrong cause for `git_dirty` | not submitted (removed by OF) | — | the assistant, from the `git status` pasted by OF |
 | B6 Comment on the non-persistent buffer | María MLLB | C1 | the assistant, checking the block note against the code |
-| B8 Out of GPU memory when generating | Oriana MLLB | C1 | OF |
-| B9 Commands without the repository folder | Oriana MLLB | C3 | OF |
+| B8 Out of GPU memory when generating | not submitted (removed by OF) | — | OF |
+| B9 Commands without the repository folder | Oriana MLLB | C2 | OF |
 | B10 Tensors on two devices (zero-shot) | María MLLB | C3 | OF and MM |
 | B12 Two versions of the benchmark mixed | Oriana PRDL | P1 | the assistant, checking stage of D8 |
 | B13 Wrong page numbers | María PRDL | P2 | the assistant, checking stage of D8 |
 | B14 Article licence as dataset licence | María PRDL | P3 | the assistant, checking stage of D8 |
 | B15 Frequency band for a duration | Oriana PRDL | P2 | the assistant, checking stage of D8 |
 | B16 Top-k from a secondary source | Oriana PRDL | P3 | the assistant, checking stage of D8 |
-| B17 Statements of documents not uploaded | Oriana PRDL | P4 | the assistant, checking stage of D8 |
-| B18 Legend over a data point | Oriana MLLB | C2 | OF |
+| B17 Statements of documents not uploaded | not submitted (removed by OF) | — | the assistant, checking stage of D8 |
+| B18 Legend over a data point | Oriana MLLB | C1 | OF |
 | B19 Clean compile reported without the BibTeX log | María MLLB | C4 | the assistant, compiling MM's reports |
+| B20 One summary for two reports | not in a report | — | OF |
+| B21 Guidelines file not read | not in a report | — | OF |
+| B22 Ablations taken as missing | not in a report | — | the assistant itself |
+| B23 Reference to a removed sheet | not in a report | — | the assistant, merging OF's edits |
 
-No new assistant error was corrected by OF or MM in chat DL 12.
+In chat DL 12 (final review, 2026-12-01) OF corrected B20 and B21; the assistant found B22 and B23 itself.
 
 ## 3. Notes on unverified assistant statements
 

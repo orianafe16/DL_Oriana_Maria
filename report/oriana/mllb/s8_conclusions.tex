@@ -1,0 +1,39 @@
+% =====================================================================
+% 8. Conclusions and own activities
+% =====================================================================
+\section{Conclusions and my activities}\label{sec:conclusions}
+
+\subsection{Conclusions}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt]
+  \item \textbf{One training loop for every task paid off.} The same loop, logging and comparison tools
+        served five classifier families, two generators and the transfer experiments, so differences
+        between blocks are differences between models, and a bug fixed once was fixed everywhere.
+  \item \textbf{Smoke runs and estimates before long runs.} Every long set of runs was preceded by a short
+        \texttt{--fast} run and, where it existed, a time and memory estimate. The two failures on the
+        real hardware happened in steps that these checks did not cover (memory during generation, a model
+        on the wrong device): what is not tested on the target device is not tested.
+  \item \textbf{Three seeds instead of one.} A single run is one random draw; with three seeds the mean
+        and the standard deviation show whether a difference is larger than the variation of training.
+  \item \textbf{Numbers generated from the logs.} Writing the reports was slower, but a change in a log
+        updates every report, and every number can be traced to the run that produced it.
+\end{enumerate}
+
+\subsection{My activities in the team}
+
+\begin{table}[H]
+\centering
+\caption{Who did each completed task of the project (OF: Oriana Ferraz; MM: Mar\'ia Mart\'inez; both:
+done together, or each her own part when so stated). Every task done by one of us was reviewed by the
+other. Generated from the task log of the repository (\texttt{docs/PLAN\_DL.md}).}
+\label{tab:contrib_of_mllb}
+\input{common/contributions_roles}
+\end{table}
+
+\paragraph{My part.} I created the repository, the virtual environment and the folder layout, and I ran
+every command of the project on my laptop. For the exploratory analysis, the dense network, the CNN and the
+generators I specified the experiments, reviewed each module and its tests with the assistant before the
+long runs, watched the smoke runs, fixed with the assistant what they revealed
+(Appendix~\ref{app:ai-code}) and checked the figures. The training loop and the experiments of area~2
+were done together with Mar\'ia, and I reviewed the code of her blocks, which this report describes as
+hers.

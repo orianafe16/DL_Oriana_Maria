@@ -1,0 +1,69 @@
+% Structured summary of Oriana's MLLB report (design, implementation, evaluation, AI environment).
+\section*{Structured summary}
+\addcontentsline{toc}{section}{Structured summary}
+
+\paragraph{Scope.}
+An electrocardiogram (ECG) records the electrical activity of the heart. This report describes how we
+built, trained and evaluated deep-learning models on \edaNRecordsAll{} ten-second, 12-lead ECGs from the
+public PTB-XL dataset \cite{wagner2020ptbxl}, to decide which of five groups of findings a record belongs to
+(normal, myocardial infarction, ST/T changes, conduction disturbances, hypertrophy; a record can belong to
+several, so the network answers five yes/no questions). The work covers three areas: (1) core architectures
+(dense network, 1D convolutional network, recurrent networks with and without attention, Transformer),
+(2) learning strategies (a model trained without labels and then reused, and a zero-shot model) and
+(3) generative AI (a model that writes ECG signals one sample at a time). Everything is implemented in
+PyTorch and small enough to run on a laptop GPU with 4\,GB. We are a team of two. I did the exploratory
+analysis, the dense network, the convolutional network and the generators; Mar\'ia did the data pipeline,
+the evaluation module, the recurrent networks and the Transformer, which I summarise; the training loop, the
+learning-strategy experiments and the final comparison are shared.
+
+\paragraph{Core methodology.}
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]
+  \item \textbf{Data.} Files are checked against the checksums published with the dataset and stored once as
+        a cache. The split keeps all records of a patient in the same part (training, validation, test), and
+        each lead is standardised with statistics of the training records only, so nothing from validation or
+        test leaks into the models.
+  \item \textbf{From the class notebooks.} Each block started from the class notebook of its module; a
+        table in Section~\ref{sec:method} lists what we took from each one and what we changed for the ECG.
+  \item \textbf{One training loop for every model.} The same loop, loss, optimiser and budget serve all the
+        classifiers and the generators; only the model and the task change, so differences come from the
+        model.
+  \item \textbf{Fair selection and evaluation.} Variants are compared on the validation part; each final
+        model is trained with three random seeds and read on the test part once; results are the mean and
+        standard deviation. The score is the macro AUROC (how well records with a finding are ranked above
+        those without, averaged over the five groups; 0.5 is guessing, 1 is perfect).
+  \item \textbf{Reproducibility.} Every run writes a log; every number of the report is generated from the
+        logs, not typed by hand. Short smoke runs and time and memory estimates come before each long run, and
+        every block has automatic tests on synthetic data.
+  \item \textbf{AI assistant, under control.} An AI assistant proposed decisions and wrote code; we decided,
+        ran every command on the laptop, and read every output. Its errors are documented in
+        Appendix~\ref{app:ai-code}.
+\end{itemize}
+
+\paragraph{Main findings.} Table~\ref{tab:summary} gives the test score of each final model.
+
+\input{oriana/summary_table}
+
+\begin{itemize}[leftmargin=1.2em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Architectures.} The convolutional network, which applies the same small filter along the
+        signal, is the best model; it is \cnnDiffDenseMean{} better than the dense network with far fewer
+        parameters. Recurrent models and the Transformer come close.
+  \item \textbf{Learning strategies.} Pre-training the ECG-GPT without labels and then adjusting all its
+        weights gains \transferTestDiffMeanFinetuneVsScratchFOneZeroZero{} over training it from scratch;
+        frozen, it is worse than scratch. The zero-shot model CLIP is close to guessing for diagnosis
+        (\zeroshotTestMacroAuroc{}).
+  \item \textbf{Generation.} The ECG-GPT predicts the next sample with \generativeBitsMeanBase{} bits of
+        uncertainty, against \generativeBigramBitsVTwoFiveSix{} for a counting model; the way the next sample
+        is chosen decides whether the output is a flat line, a realistic ECG or noise.
+  \item \textbf{What the practice showed.} The two failures on the real hardware happened in steps that our
+        smoke runs and estimates did not cover (memory while generating, a model on the wrong device), so
+        what is not tested on the target device is not tested.
+\end{itemize}
+
+\paragraph{Key conclusions.}
+A single, task-independent training loop and logs that feed the report made the comparison fair and easy to
+repeat. Running everything ourselves, with three seeds and tests, kept every result explainable. Limits: one
+dataset and five labels, small models trained for at most 50 epochs, a pre-training that uses the same
+dataset, and no external or clinical validation.
+\par\smallskip\noindent\textit{Where to find what.} This MLLB report is about design, implementation and
+reproducibility; the theory and the critical analysis are in the companion PRDL report. The code and the logs
+are in \url{https://github.com/orianafe16/DL_Oriana_Maria}.

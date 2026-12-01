@@ -1,0 +1,41 @@
+% =====================================================================
+% 2. Learning and evaluation framework (shared protocol)
+% =====================================================================
+\section{Learning and evaluation framework}\label{sec:framework}
+
+Every classifier of the project shares the data, the loss, the optimiser and the metric, so that a
+difference between two models comes from the architecture and not from the setup. Mar\'ia wrote the
+evaluation module, and we wrote the training loop together.
+
+\paragraph{Output and loss.} A model maps a record $x \in \mathbb{R}^{12\times1000}$ to five real
+numbers, one per class, called \emph{logits} $z_1,\dots,z_5$. Each class is an independent yes/no
+question, so a sigmoid turns each logit into a probability, $p_c = \sigma(z_c) = 1/(1+e^{-z_c})$. The
+loss measures how far these probabilities are from the true labels $y_c \in \{0,1\}$: it is the binary
+cross-entropy, averaged over the five classes,
+\begin{equation}
+\mathcal{L} = -\frac{1}{5}\sum_{c=1}^{5}\Big[\,y_c \log \sigma(z_c) + (1-y_c)\log\big(1-\sigma(z_c)\big)\Big].
+\end{equation}
+It is small when the model gives a high probability to the classes a record has and a low probability to
+the others. A softmax would be wrong here, because it forces the five probabilities to sum to one, while
+\edaFracMultilabelAllPct{} of the records have several classes.
+
+\paragraph{Training.} The weights are updated with Adam, an optimiser whose hyper-parameters (the
+settings chosen by hand, not learned) ``typically require little tuning'' \cite[p.~1]{kingma2015adam}.
+Every model uses the same settings: learning rate $10^{-3}$, batches of 64 records and at most 50
+\emph{epochs} (one epoch is one pass over all training records). Training stops early when the validation
+score has not improved for five epochs (\emph{early stopping}), and the weights of the best epoch are kept.
+
+\paragraph{Metric.} For one class, the AUROC answers a simple question: if we pick at random one record
+that has the class and one that does not, how often does the model give the higher score to the first?
+A value of 0.5 means guessing and 1 a perfect ranking. Because it only looks at the ranking, it needs no
+decision threshold and does not depend on how frequent the class is (its \emph{prevalence}). The main
+metric is the macro AUROC, ``obtained by averaging class-wise AUCs over all classes''
+\cite[p.~1522]{strodthoff2021deep}, so that the rare class HYP counts as much as NORM. We also report the
+F1 score, which needs a yes/no decision: it combines how many of the predicted positives are right
+(precision) and how many of the true positives are found (recall). For it, each class uses the threshold
+that gives its best F1 on the validation fold.
+
+\paragraph{Seeds and test fold.} Training involves randomness (initial weights, order of the batches), so
+each final model was trained three times with different random seeds (42, 43, 44); we report the mean
+and standard deviation over the three. Each final model was chosen using the validation fold only, and
+the test fold was read once per final model.
