@@ -1,0 +1,11 @@
+# PyTorch is NOT listed here: it is installed first, with the CUDA build
+# that matches the GPU driver (see README.md, "Setup").
+numpy
+pandas
+scikit-learn
+matplotlib
+wfdb
+pytest
+ipykernel
+# For src/zero_shot.py only (see README.md): torchvision from the PyTorch
+# CUDA index, then open_clip_torch.

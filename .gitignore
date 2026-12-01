@@ -1,0 +1,36 @@
+# Raw data and caches: never committed (see docs/DECISIONS.md, D1)
+data/
+
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Model weights (large binary files)
+*.pt
+*.pth
+results/checkpoints/
+
+# Smoke-test runs (--fast): never reported (DECISIONS D14)
+results/logs/*_fast.json
+results/predictions/*_fast.npz
+
+# Editor and OS files
+.vscode/
+Thumbs.db
+.DS_Store
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.synctex.gz
+
+# Smoke-test outputs of the model blocks (e.g. src/dense_experiments.py --fast)
+report/figures/*_fast.*
+report/tables/*_fast.tex
